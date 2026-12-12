@@ -42,6 +42,17 @@ function removePlace(state, id) {
   return { ...state, places: state.places.filter(p => p.id !== id) };
 }
 
+/* Edit in place: keeps the original id and created stamp, bumps updated.
+   Throws on invalid coordinates so a bad edit can't silently blank a pin. */
+function updatePlace(state, id, changes) {
+  const existing = state.places.find(p => p.id === id);
+  if (!existing) throw new Error('no such place: ' + id);
+  const merged = normalizePlace({ ...existing, ...changes, id: existing.id, created: existing.created });
+  if (merged.lat === null || merged.lng === null) throw new Error('valid latitude and longitude required');
+  merged.updated = Date.now();
+  return { ...state, places: state.places.map(p => (p.id === id ? merged : p)) };
+}
+
 function stats(state) {
   const ps = state.places;
   const countries = new Set(ps.map(p => {
@@ -61,4 +72,4 @@ function importJSON(text) {
                     .filter(p => p.lat !== null && p.lng !== null) };
 }
 
-module.exports = { PRESETS, round6, normalizePlace, addPlace, removePlace, stats, exportJSON, importJSON };
+module.exports = { PRESETS, round6, normalizePlace, addPlace, removePlace, updatePlace, stats, exportJSON, importJSON };

@@ -15,8 +15,15 @@ lowest-effort record that still answers "where have I actually been, and when."
 1. **Quick pick** a city (works offline), **tap the map** to drop coordinates, use
    **your location**, or **Search name** (needs wifi).
 2. Give it a date and a note if you want — both optional.
-3. **Add place.** A pin appears; the list below shows everything, newest first.
-4. Click a name in the list to fly the map there.
+4. **Add place.** A pin appears; the list below shows everything, newest first.
+5. Click a name in the list to fly the map there.
+
+## Editing
+
+Tap **✎ edit** on any place and the form loads it — name, coordinates, date, note.
+Change what you need and tap **Save changes**, or **Cancel** to throw the edit away.
+The place keeps its original entry date, and nothing is added or duplicated. Deleting a
+place you're currently editing exits edit mode cleanly.
 
 ## What it tracks
 

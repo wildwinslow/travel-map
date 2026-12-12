@@ -66,7 +66,7 @@
   <div id="map"></div>
 
   <div class="panel">
-    <h2>Add a place</h2>
+    <h2 id="formTitle">Add a place</h2>
     <div class="row">
       <div class="field">
         <label for="preset">Quick pick</label>
@@ -97,6 +97,7 @@
     </div>
     <div class="row">
       <button class="primary" id="add">Add place</button>
+      <button id="cancel" hidden>Cancel</button>
       <button id="locate">Use my location</button>
       <button class="ghost" id="find">Search name</button>
       <span id="msg"></span>
@@ -179,6 +180,17 @@ function removePlace(state, id) {
   return { ...state, places: state.places.filter(p => p.id !== id) };
 }
 
+/* Edit in place: keeps the original id and created stamp, bumps updated.
+   Throws on invalid coordinates so a bad edit can't silently blank a pin. */
+function updatePlace(state, id, changes) {
+  const existing = state.places.find(p => p.id === id);
+  if (!existing) throw new Error('no such place: ' + id);
+  const merged = normalizePlace({ ...existing, ...changes, id: existing.id, created: existing.created });
+  if (merged.lat === null || merged.lng === null) throw new Error('valid latitude and longitude required');
+  merged.updated = Date.now();
+  return { ...state, places: state.places.map(p => (p.id === id ? merged : p)) };
+}
+
 function stats(state) {
   const ps = state.places;
   const countries = new Set(ps.map(p => {
@@ -214,8 +226,37 @@ function save(state) { localStorage.setItem(KEY, JSON.stringify(state)); }
    APP
    ===================================================================== */
 let state = load();
-let map, markers = [];
+let markers = [];
+let editingId = null;          // id of the place currently loaded into the form
 const $ = id => document.getElementById(id);
+
+/* The form does double duty: adding a new place, or editing an existing one.
+   editingId tells the Save button which job it's doing. */
+function startEdit(id) {
+  const p = state.places.find(x => x.id === id);
+  if (!p) return;
+  editingId = id;
+  $('name').value = p.name;
+  $('lat').value = p.lat;
+  $('lng').value = p.lng;
+  $('when').value = p.when || '';
+  $('note').value = p.note || '';
+  $('preset').value = '';
+  $('add').textContent = 'Save changes';
+  $('cancel').hidden = false;
+  $('formTitle').textContent = 'Editing: ' + p.name;
+  say('Editing — change what you need, then Save changes.');
+  $('name').focus();
+}
+
+function stopEdit() {
+  editingId = null;
+  $('name').value = ''; $('lat').value = ''; $('lng').value = '';
+  $('when').value = ''; $('note').value = ''; $('preset').value = '';
+  $('add').textContent = 'Add place';
+  $('cancel').hidden = true;
+  $('formTitle').textContent = 'Add a place';
+}
 
 function say(text, isError) {
   const m = $('msg');
@@ -285,6 +326,7 @@ function render() {
         <div class="meta">${esc(p.when || 'no date')} &middot; ${p.lat.toFixed(3)}, ${p.lng.toFixed(3)}</div>
         ${p.note ? `<div class="note">${esc(p.note)}</div>` : ''}
       </div>
+      <button class="go" data-edit="${esc(p.id)}">✎ edit</button>
       <button class="go" data-del="${esc(p.id)}">✕ remove</button>
     </div>`).join('');
   list.innerHTML = rows;
@@ -301,21 +343,24 @@ $('preset').addEventListener('change', e => {
 });
 
 $('add').addEventListener('click', () => {
+  const fields = {
+    name: $('name').value, lat: $('lat').value, lng: $('lng').value,
+    when: $('when').value, note: $('note').value,
+  };
+  const wasEditing = editingId;
   try {
-    state = addPlace(state, {
-      name: $('name').value, lat: $('lat').value, lng: $('lng').value,
-      when: $('when').value, note: $('note').value,
-    });
+    state = wasEditing ? updatePlace(state, wasEditing, fields) : addPlace(state, fields);
   } catch (err) {
     say('Need a name plus valid latitude/longitude.', true);
     return;
   }
   save(state);
-  $('name').value = ''; $('lat').value = ''; $('lng').value = ''; $('note').value = '';
-  $('preset').value = '';
+  stopEdit();
   render();
-  say('Place added.');
+  say(wasEditing ? 'Changes saved.' : 'Place added.');
 });
+
+$('cancel').addEventListener('click', () => { stopEdit(); say('Edit cancelled.'); });
 
 $('locate').addEventListener('click', () => {
   if (!navigator.geolocation) { say('This browser has no location access.', true); return; }
@@ -354,10 +399,14 @@ $('find').addEventListener('click', async () => {
 $('list').addEventListener('click', e => {
   const fly = e.target.dataset && e.target.dataset.fly;
   const del = e.target.dataset && e.target.dataset.del;
-  if (fly) {
+  const edit = e.target.dataset && e.target.dataset.edit;
+  if (edit) {
+    startEdit(edit);
+  } else if (fly) {
     const p = state.places.find(x => x.id === fly);
     if (p) { map.setView([p.lat, p.lng], 9); markers.forEach(m => { if (m._placeId === fly) m.openPopup(); }); }
   } else if (del) {
+    if (editingId === del) stopEdit();
     state = removePlace(state, del);
     save(state); render(); say('Removed.');
   }
@@ -394,6 +443,7 @@ $('clear').addEventListener('click', () => {
   if (!state.places.length) { say('Nothing to clear.'); return; }
   if (!confirm('Remove ALL places? Export a backup first if unsure.')) return;
   state = { places: [] };
+  stopEdit();
   save(state); render(); say('Cleared.');
 });
 

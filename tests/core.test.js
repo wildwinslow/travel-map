@@ -32,6 +32,35 @@ section('addPlace / removePlace are pure');
   ok(s2.places.length === 0 && s1.places.length === 1, 'remove is pure and works');
 }
 
+section('updatePlace');
+{
+  let s = { places: [] };
+  s = c.addPlace(s, { id: 'a', name: 'Manila, PH', lat: 14.6, lng: 121, when: '2026-12-13', note: 'first' });
+  s = c.addPlace(s, { id: 'b', name: 'El Nido, PH', lat: 11.2, lng: 119.4 });
+  const before = s.places[0];
+
+  const s2 = c.updatePlace(s, 'a', { name: 'Makati, PH', note: 'hotel' });
+  const a = s2.places.find(p => p.id === 'a');
+  ok(a.name === 'Makati, PH', 'name updated');
+  ok(a.note === 'hotel', 'note updated');
+  ok(a.lat === 14.6 && a.lng === 121, 'untouched coords preserved');
+  ok(a.when === '2026-12-13', 'untouched date preserved');
+  ok(a.id === 'a', 'id preserved');
+  ok(a.created === before.created, 'created stamp preserved');
+  ok(a.updated >= before.updated, 'updated stamp bumped');
+  ok(s.places[0].name === 'Manila, PH', 'original state untouched (pure)');
+  ok(s2.places.length === 2, 'no place added or lost');
+  ok(s2.places.find(p => p.id === 'b').name === 'El Nido, PH', 'other place untouched');
+
+  const s3 = c.updatePlace(s2, 'a', { lat: 1.234, lng: 5.678 });
+  ok(s3.places.find(p => p.id === 'a').lat === 1.234, 'coords can be changed');
+
+  let threw = false; try { c.updatePlace(s2, 'a', { lat: 'nope' }); } catch (e) { threw = true; }
+  ok(threw, 'invalid coords rejected');
+  let threw2 = false; try { c.updatePlace(s2, 'ghost', { name: 'x' }); } catch (e) { threw2 = true; }
+  ok(threw2, 'unknown id rejected');
+}
+
 section('stats');
 {
   let s = { places: [] };
