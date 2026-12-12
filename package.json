@@ -1,0 +1,9 @@
+{
+  "name": "travel-map",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A personal map of every place I've been. Local-first, single file.",
+  "scripts": {
+    "test": "node tests/core.test.js"
+  }
+}
